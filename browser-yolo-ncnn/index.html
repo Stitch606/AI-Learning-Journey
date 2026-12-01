@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101018">
   <title>YOLO26 + ST-GCN++ · Browser Action Recognition</title>
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
 </head>
 <body>
   <main class="shell">
@@ -43,6 +43,15 @@
         <span>LIVE VIEW</span>
         <span id="runtime-status" class="status"><i></i><span>Preparing runtime</span></span>
       </div>
+      <section class="performance-panel" aria-label="Live performance metrics">
+        <div class="performance-heading"><strong>PERFORMANCE MONITOR</strong><span id="performance-provider">WAITING FOR YOLO</span></div>
+        <div class="performance-grid">
+          <div class="performance-metric"><strong id="metric-inference-fps">--</strong><span>YOLO INFERENCE FPS</span></div>
+          <div class="performance-metric"><strong id="metric-inference-ms">-- ms</strong><span>INFERENCE TIME</span></div>
+          <div class="performance-metric"><strong id="metric-render-fps">--</strong><span>RENDER FPS</span></div>
+          <div class="performance-metric"><strong id="metric-e2e-fps">--</strong><span>END-TO-END FPS</span></div>
+        </div>
+      </section>
       <div class="stage">
         <video id="camera" autoplay muted playsinline></video>
         <canvas id="overlay"></canvas>
@@ -69,6 +78,6 @@
     <p id="perf" class="notice" role="status">Timing: waiting for the first frame</p>
     <footer>Camera frames stay on this device. The original NTU60 classifier returns one scene-level action for its two-person input.</footer>
   </main>
-  <script type="module" src="./app.js?v=12"></script>
+  <script type="module" src="./app.js?v=13"></script>
 </body>
 </html>
