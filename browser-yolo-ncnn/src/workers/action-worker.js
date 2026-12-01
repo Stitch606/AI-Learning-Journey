@@ -1,9 +1,9 @@
-import { downloadBytes } from "./resumable-download.js";
+import { downloadBytes } from "../net/resumable-download.js";
 let ort = null;
 
-const MODEL_FP16_URL = new URL("./model/stgcnpp_ntu60-fp16.onnx", import.meta.url).href;
-const MODEL_FP32_URL = new URL("./model/stgcnpp_ntu60-fp32.onnx", import.meta.url).href;
-const LABELS_URL = new URL("./model/ntu60_labels.txt", import.meta.url).href;
+const MODEL_FP16_URL = new URL("../../model/stgcnpp_ntu60-fp16.onnx", import.meta.url).href;
+const MODEL_FP32_URL = new URL("../../model/stgcnpp_ntu60-fp32.onnx", import.meta.url).href;
+const LABELS_URL = new URL("../../model/ntu60_labels.txt", import.meta.url).href;
 const ACTION_CACHE_NAME = "stgcnpp-ntu60-fp16-v2";
 const T = 100, V = 17, M = 2, C = 3, STRIDE = 5;
 let session = null, modelBytes = null, labels = [], frames = [], count = 0, busy = false, provider = "WASM CPU";

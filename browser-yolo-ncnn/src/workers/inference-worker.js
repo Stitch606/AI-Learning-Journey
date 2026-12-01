@@ -1,10 +1,10 @@
 import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.webgpu.min.mjs";
-import { downloadBytes } from "./resumable-download.js";
+import { downloadBytes } from "../net/resumable-download.js";
 
 const INPUT_SIZE = 512;
 const VALUES_PER_DETECTION = 56;
-const MODEL_URL = "./model/yolo26n-pose-512-fp16.onnx";
-const MODEL_FP32_URL = "./model/yolo26n-pose-512-fp32.onnx";
+const MODEL_URL = new URL("../../model/yolo26n-pose-512-fp16.onnx", import.meta.url).href;
+const MODEL_FP32_URL = new URL("../../model/yolo26n-pose-512-fp32.onnx", import.meta.url).href;
 const CACHE_NAME = "yolo26n-pose-onnx-fp16-512-v1";
 const SCORE_THRESHOLD = 0.30;
 const NMS_THRESHOLD = 0.45;

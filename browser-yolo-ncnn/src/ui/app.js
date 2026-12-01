@@ -1,4 +1,4 @@
-import { PoseRenderer } from "./renderer.js?v=4";
+import { PoseRenderer } from "../render/renderer.js?v=5";
 
 const video = document.querySelector("#camera");
 const canvas = document.querySelector("#overlay");
@@ -93,7 +93,7 @@ function ensureActionWorker() {
   if (actionWorker || actionWorkerStarting) return;
   actionWorkerStarting = true;
   actionStatus.textContent = "Loading action model on demand";
-  actionWorker = new Worker("./action-worker.js?v=3", { type: "module" });
+  actionWorker = new Worker("../workers/action-worker.js?v=4", { type: "module" });
   actionWorker.addEventListener("message", event => {
     const message = event.data;
     if (message.type === "progress") actionStatus.textContent = message.message;
@@ -144,7 +144,7 @@ function resetActionWorker() {
 async function prepareThreadIsolation() {
   if (!("serviceWorker" in navigator)) return false;
   try {
-    await navigator.serviceWorker.register("./coi-serviceworker.js", { scope: "./" });
+    await navigator.serviceWorker.register(new URL("../../coi-serviceworker.js", import.meta.url).href, { scope: new URL("../../", import.meta.url).pathname });
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) {
       await new Promise(resolve => {
@@ -191,7 +191,7 @@ function launchWorker(forceSingleThread = false) {
   worker?.terminate();
   workerReady = false;
   inferenceBusy = false;
-  worker = new Worker("./inference-worker.js?v=8", { type: "module" });
+  worker = new Worker("../workers/inference-worker.js?v=9", { type: "module" });
 
   worker.addEventListener("message", event => {
     const message = event.data;

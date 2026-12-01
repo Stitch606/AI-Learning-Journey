@@ -185,7 +185,7 @@ try {
   console.log(`APP_VIDEO_PIPELINE_OK ${JSON.stringify({ ...appVideoPipeline, lifecycle: videoLifecycle })}`);
 
   const benchmark = await page.evaluate(async () => {
-    const worker = new Worker("./inference-worker.js", { type: "module" });
+    const worker = new Worker("./src/workers/inference-worker.js", { type: "module" });
     const waitFor = (type, timeout = 120000) => new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         worker.removeEventListener("message", listener);
@@ -277,7 +277,7 @@ try {
   });
 
   const actionInference = await page.evaluate(async () => {
-    const worker = new Worker("./action-worker.js", { type: "module" });
+    const worker = new Worker("./src/workers/action-worker.js", { type: "module" });
     const waitFor = (type, timeout = 90000) => new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("Timed out waiting for " + type)), timeout);
       const listener = event => {
@@ -339,7 +339,7 @@ try {
   });
 
   const rendererCheck = await page.evaluate(async () => {
-    const { PoseRenderer } = await import("./renderer.js");
+    const { PoseRenderer } = await import("./src/render/renderer.js");
     const canvas = document.querySelector("#overlay");
     const renderer = new PoseRenderer(canvas);
     renderer.draw([{

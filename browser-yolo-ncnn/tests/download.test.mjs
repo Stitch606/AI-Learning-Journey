@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import crypto from "node:crypto";
-import { downloadBytes } from "../resumable-download.js";
+import { downloadBytes } from "../src/net/resumable-download.js";
 
 const FILE = crypto.randomBytes(2 * 1024 * 1024);
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");

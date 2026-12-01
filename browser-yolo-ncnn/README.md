@@ -2,6 +2,21 @@
 
 Browser-local pipeline hosted as static files on GitHub Pages. Camera frames remain on the visitor's device.
 
+## Project layout
+
+```
+index.html              page (UI markup)
+coi-serviceworker.js    cross-origin isolation (must stay at the root)
+src/ui/                 app.js: camera, video, controls, metrics
+src/render/             renderer.js: skeleton and box drawing
+src/workers/            inference-worker.js (YOLO), action-worker.js (ST-GCN++)
+src/net/                resumable-download.js: Range-resume model download
+src/styles/             styles.css
+model/                  ONNX models, weights, labels
+stgcn/  tools/          Python model export (used by CI)
+tests/                  download and browser smoke tests
+```
+
 ## Models and precision
 
 - YOLO26n-Pose is exported to ONNX at a fixed 512×512 input. The deployment build produces an FP16 ONNX model for WebGPU and a separate FP32 compatibility model for browsers without WebGPU.
