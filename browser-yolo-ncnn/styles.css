@@ -254,3 +254,62 @@ footer { margin-top: 24px; color: #77758a; text-align: center; font-size: 11px; 
   }
   .scene-download .model-progress-heading span { text-align: right; }
 }
+
+
+/* Isolated live performance monitor, placed between viewer status and video. */
+.performance-panel {
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(155, 112, 255, .18);
+  border-bottom: 1px solid rgba(155, 112, 255, .18);
+  background: linear-gradient(100deg, rgba(18, 17, 29, .98), rgba(24, 20, 39, .96));
+}
+.performance-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+.performance-heading strong {
+  color: #aaa1c8;
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+.performance-heading span {
+  color: var(--cyan);
+  font-size: 9px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.performance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.performance-metric {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 9px;
+  border: 1px solid rgba(155, 112, 255, .16);
+  border-radius: 9px;
+  background: rgba(8, 8, 14, .48);
+}
+.performance-metric strong {
+  color: #f4f2ff;
+  font-size: clamp(16px, 3vw, 21px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.performance-metric span {
+  color: #9291a7;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+@media (max-width: 560px) {
+  .performance-panel { padding: 9px 10px 10px; }
+  .performance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .performance-metric { padding: 7px 8px; }
+}
