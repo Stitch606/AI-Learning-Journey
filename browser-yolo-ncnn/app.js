@@ -14,9 +14,18 @@ const modelProgressBar = document.querySelector("#model-progress-bar");
 const modelProgressText = document.querySelector("#model-progress-text");
 const perfLine = document.querySelector("#perf");
 
+const metricInferenceFps = document.querySelector("#metric-inference-fps");
+const metricInferenceMs = document.querySelector("#metric-inference-ms");
+const metricRenderFps = document.querySelector("#metric-render-fps");
+const metricE2eFps = document.querySelector("#metric-e2e-fps");
+const performanceProvider = document.querySelector("#performance-provider");
+
 let lastResultAt = 0;
-let fpsEma = 0;
+let e2eFpsEma = 0;
 let lastCaptureMs = 0;
+let renderFrames = 0;
+let renderWindowStart = performance.now();
+let lastInferenceFps = 0;
 let gpuLabel = "YOLO provider: initializing";
 if (navigator.gpu) {
   navigator.gpu.requestAdapter()
@@ -30,13 +39,30 @@ function updatePerf(message) {
   const now = performance.now();
   if (lastResultAt) {
     const fps = 1000 / (now - lastResultAt);
-    fpsEma = fpsEma ? fpsEma * 0.8 + fps * 0.2 : fps;
+    e2eFpsEma = e2eFpsEma ? e2eFpsEma * 0.8 + fps * 0.2 : fps;
   }
   lastResultAt = now;
+  const inferenceMs = Number(message.inferenceMs) || 0;
+  lastInferenceFps = inferenceMs > 0 ? 1000 / inferenceMs : 0;
+  metricInferenceFps.textContent = lastInferenceFps.toFixed(1);
+  metricInferenceMs.textContent = inferenceMs.toFixed(1) + " ms";
+  metricE2eFps.textContent = e2eFpsEma ? e2eFpsEma.toFixed(1) : "--";
+  performanceProvider.textContent = message.provider || gpuLabel;
   perfLine.textContent =
-    `${fpsEma.toFixed(1)} FPS · capture ${lastCaptureMs.toFixed(0)} ms · ` +
-    `prep ${message.prepMs.toFixed(0)} ms · YOLO ${message.inferenceMs.toFixed(0)} ms · ` +
+    `${e2eFpsEma.toFixed(1)} FPS · capture ${lastCaptureMs.toFixed(0)} ms · ` +
+    `prep ${message.prepMs.toFixed(0)} ms · YOLO ${inferenceMs.toFixed(0)} ms · ` +
     `decode ${message.decodeMs.toFixed(1)} ms · ${message.provider || gpuLabel}`;
+}
+
+function recordRender() {
+  renderFrames++;
+  const now = performance.now();
+  const elapsed = now - renderWindowStart;
+  if (elapsed >= 1000) {
+    metricRenderFps.textContent = (renderFrames * 1000 / elapsed).toFixed(1);
+    renderFrames = 0;
+    renderWindowStart = now;
+  }
 }
 
 const renderer = new PoseRenderer(canvas, {
@@ -45,6 +71,11 @@ const renderer = new PoseRenderer(canvas, {
   lineWidth: 2.4,
   pointRadius: 3.1
 });
+
+function drawOverlay(detections, width, height, action) {
+  renderer.draw(detections, width, height, action);
+  recordRender();
+}
 
 const actionStatus = document.querySelector("#action-status");
 const actionResult = document.querySelector("#action-result");
@@ -79,7 +110,7 @@ function ensureActionWorker() {
       actionResult.textContent = message.action.label;
       actionConfidence.textContent = `${(message.action.confidence * 100).toFixed(1)}%`;
       actionStatus.textContent = `${(message.action.trackIds || []).length} people in the analyzed pair · ${message.action.inferenceMs.toFixed(1)} ms`;
-      renderer.draw(latestDetections, latestWidth, latestHeight, latestAction);
+      drawOverlay(latestDetections, latestWidth, latestHeight, latestAction);
     }
     if (message.type === "error" || message.type === "inference-error") {
       actionStatus.textContent = "Action model error";
@@ -226,7 +257,7 @@ function launchWorker(forceSingleThread = false) {
       latestWidth = message.sourceWidth;
       latestHeight = message.sourceHeight;
       updatePerf(message);
-      renderer.draw(latestDetections, latestWidth, latestHeight, latestAction);
+      drawOverlay(latestDetections, latestWidth, latestHeight, latestAction);
       sendActionFrame({
         type: "pose-frame",
         detections: message.detections,
