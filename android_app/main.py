@@ -133,6 +133,7 @@ async def main(page: ft.Page):
         await preview.start_image_stream()
         state["streaming"] = True
         state["last_ui_update"] = time.perf_counter()
+        state["stream_start"] = state["last_ui_update"]
         state["last_camera_count"] = state["camera_frames"]
         status.value = "Camera stream running"
         stream_button.text = "Stop camera"
