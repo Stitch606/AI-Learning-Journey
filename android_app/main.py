@@ -12,20 +12,21 @@ GREEN = "#35D39A"
 
 
 async def main(page: ft.Page):
-    page.title = "YOLO • Action Stream"
+    page.title = "YOLO • NCNN Benchmark"
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = BG
     page.padding = 12
-    page.spacing = 10
+    page.spacing = 9
     page.horizontal_alignment = ft.CrossAxisAlignment.STRETCH
+    page.scroll = ft.ScrollMode.AUTO
 
     state = {
         "camera_ready": False,
         "streaming": False,
-        "raw_frames": 0,
+        "camera_frames": 0,
         "selected_frames": 0,
         "last_ui_update": time.perf_counter(),
-        "last_fps_frames": 0,
+        "last_camera_count": 0,
     }
 
     preview = fc.Camera(
@@ -45,68 +46,86 @@ async def main(page: ft.Page):
         ),
     )
 
-    status = ft.Text("Finding camera…", color=MUTED, size=12)
-    camera_fps = ft.Text("--", size=19, weight=ft.FontWeight.BOLD)
-    yolo_fps = ft.Text("--", size=19, weight=ft.FontWeight.BOLD)
-    yolo_ms = ft.Text("--", size=19, weight=ft.FontWeight.BOLD)
-    gcn_fps = ft.Text("--", size=19, weight=ft.FontWeight.BOLD)
-    gcn_ms = ft.Text("--", size=19, weight=ft.FontWeight.BOLD)
-    total_fps = ft.Text("--", size=19, weight=ft.FontWeight.BOLD)
-    frames_text = ft.Text("0 selected / 0 camera frames", size=12, color=MUTED)
-    engine_text = ft.Text("NCNN Vulkan / NEON: native engine pending", size=12, color="#F5C56B")
+    status = ft.Text("Finding camera…", color=MUTED, size=11)
+    native_status = ft.Text(
+        "NCNN native bridge: not connected yet",
+        color="#F5C56B",
+        size=11,
+    )
 
+    def metric(label):
+        value = ft.Text("--", size=18, weight=ft.FontWeight.BOLD)
+        card = ft.Container(
+            expand=True,
+            padding=9,
+            bgcolor=PANEL,
+            border_radius=9,
+            content=ft.Column(
+                [ft.Text(label, size=10, color=MUTED), value],
+                spacing=3,
+            ),
+        )
+        return card, value
+
+    camera_card, camera_fps = metric("CAMERA FPS")
+    camera_ms_card, camera_ms = metric("CAMERA FRAME ms")
+    selected_card, selected_fps = metric("SELECTED FPS")
+    preprocess_card, preprocess_ms = metric("YOLO PREPROCESS ms")
+    yolo_card, yolo_ms = metric("YOLO INFERENCE ms")
+    yolo_fps_card, yolo_fps = metric("YOLO INFERENCE FPS")
+    postprocess_card, postprocess_ms = metric("YOLO POSTPROCESS ms")
+    render_card, render_ms = metric("OVERLAY RENDER ms")
+    e2e_ms_card, yolo_e2e_ms = metric("YOLO END-TO-END ms")
+    e2e_fps_card, yolo_e2e_fps = metric("YOLO END-TO-END FPS")
+    stgcn_ms_card, stgcn_ms = metric("ST-GCN INFERENCE ms")
+    stgcn_fps_card, stgcn_fps = metric("ST-GCN INFERENCE FPS")
+
+    backend = ft.Dropdown(
+        label="Inference device",
+        value="vulkan",
+        options=[
+            ft.DropdownOption(key="vulkan", text="GPU • Vulkan"),
+            ft.DropdownOption(key="cpu", text="CPU • NEON"),
+        ],
+        dense=True,
+        text_size=13,
+        expand=True,
+    )
+    cpu_threads = ft.Dropdown(
+        label="CPU threads",
+        value="max",
+        options=[
+            ft.DropdownOption(key="max", text="Maximum available cores"),
+            ft.DropdownOption(key="1", text="1 thread"),
+            ft.DropdownOption(key="2", text="2 threads"),
+            ft.DropdownOption(key="3", text="3 threads"),
+            ft.DropdownOption(key="4", text="4 threads"),
+        ],
+        dense=True,
+        text_size=13,
+        expand=True,
+    )
+    precision = ft.Text("FP16 weights / FP16 storage and arithmetic where supported", size=11, color=MUTED)
     frame_skip = ft.Dropdown(
-        label="Process one frame every",
-        value="2",
+        label="Run inference once every",
+        value="1",
         options=[
             ft.DropdownOption(key="1", text="1 frame • no skipping"),
             ft.DropdownOption(key="2", text="2 frames"),
             ft.DropdownOption(key="3", text="3 frames"),
             ft.DropdownOption(key="5", text="5 frames"),
             ft.DropdownOption(key="10", text="10 frames"),
+            ft.DropdownOption(key="15", text="15 frames"),
         ],
         dense=True,
         text_size=13,
         expand=True,
     )
     confidence = ft.Slider(min=0.10, max=0.90, divisions=16, value=0.35, label="{value}")
-    show_boxes = ft.Switch(label="YOLO boxes", value=True)
+    show_boxes = ft.Switch(label="Boxes", value=True)
     show_confidence = ft.Switch(label="Confidence", value=True)
-    show_pose = ft.Switch(label="Pose", value=True)
-
-    def metric(label, value):
-        return ft.Container(
-            expand=True,
-            padding=10,
-            bgcolor=PANEL,
-            border_radius=10,
-            content=ft.Column(
-                [ft.Text(label, size=11, color=MUTED), value],
-                spacing=3,
-            ),
-        )
-
-    metrics = ft.Column(
-        [
-            ft.Row(
-                [
-                    metric("CAMERA FPS", camera_fps),
-                    metric("YOLO FPS", yolo_fps),
-                    metric("YOLO ms", yolo_ms),
-                ],
-                spacing=8,
-            ),
-            ft.Row(
-                [
-                    metric("ST-GCN FPS", gcn_fps),
-                    metric("ST-GCN ms", gcn_ms),
-                    metric("END-TO-END FPS", total_fps),
-                ],
-                spacing=8,
-            ),
-        ],
-        spacing=8,
-    )
+    show_pose = ft.Switch(label="17-point pose", value=True)
+    frames_text = ft.Text("0 selected / 0 camera frames", size=11, color=MUTED)
 
     async def start_stream(_=None):
         if not state["camera_ready"] or state["streaming"]:
@@ -114,9 +133,9 @@ async def main(page: ft.Page):
         await preview.start_image_stream()
         state["streaming"] = True
         state["last_ui_update"] = time.perf_counter()
-        state["last_fps_frames"] = state["raw_frames"]
-        status.value = "Live camera stream running"
-        stream_button.text = "Stop stream"
+        state["last_camera_count"] = state["camera_frames"]
+        status.value = "Camera stream running"
+        stream_button.text = "Stop camera"
         stream_button.icon = ft.Icons.STOP
         page.update()
 
@@ -124,8 +143,8 @@ async def main(page: ft.Page):
         if state["camera_ready"] and state["streaming"]:
             await preview.stop_image_stream()
         state["streaming"] = False
-        status.value = "Stream stopped"
-        stream_button.text = "Start stream"
+        status.value = "Camera stopped"
+        stream_button.text = "Start camera"
         stream_button.icon = ft.Icons.PLAY_ARROW
         page.update()
 
@@ -136,27 +155,29 @@ async def main(page: ft.Page):
             await start_stream()
 
     def on_stream_image(event: fc.CameraImageEvent):
-        state["raw_frames"] += 1
+        state["camera_frames"] += 1
         skip = max(1, int(frame_skip.value or "1"))
-        if (state["raw_frames"] - 1) % skip == 0:
+        if (state["camera_frames"] - 1) % skip == 0:
             state["selected_frames"] += 1
 
         now = time.perf_counter()
         elapsed = now - state["last_ui_update"]
         if elapsed >= 1.0:
-            delta = state["raw_frames"] - state["last_fps_frames"]
-            camera_fps.value = f"{delta / elapsed:.1f}"
+            count = state["camera_frames"] - state["last_camera_count"]
+            camera_fps.value = f"{count / elapsed:.1f}"
+            camera_ms.value = f"{1000.0 / (count / elapsed):.2f}" if count else "--"
+            selected_fps.value = f"{state['selected_frames'] / max(now - state['stream_start'], 0.001):.1f}" if state.get("stream_start") else "--"
             frames_text.value = (
-                f"{state['selected_frames']} selected / {state['raw_frames']} camera frames"
+                f"{state['selected_frames']} selected / {state['camera_frames']} camera frames"
             )
-            state["last_fps_frames"] = state["raw_frames"]
+            state["last_camera_count"] = state["camera_frames"]
             state["last_ui_update"] = now
             page.update()
 
     preview.on_stream_image = on_stream_image
 
     stream_button = ft.FilledButton(
-        "Start stream",
+        "Start camera",
         icon=ft.Icons.PLAY_ARROW,
         on_click=toggle_stream,
         style=ft.ButtonStyle(
@@ -173,7 +194,6 @@ async def main(page: ft.Page):
                 status.value = "No camera found"
                 page.update()
                 return
-
             selected = next(
                 (
                     camera for camera in cameras
@@ -195,21 +215,27 @@ async def main(page: ft.Page):
             status.value = f"Camera error: {exc}"
             page.update()
 
+    def section(title, controls):
+        return ft.Container(
+            padding=11,
+            bgcolor=PANEL,
+            border_radius=10,
+            content=ft.Column(
+                [ft.Text(title, weight=ft.FontWeight.BOLD, size=13), *controls],
+                spacing=7,
+            ),
+        )
+
     page.add(
         ft.Row(
             [
-                ft.Text("YOLO / ST-GCN", size=20, weight=ft.FontWeight.BOLD),
+                ft.Text("YOLO / ST-GCN", size=19, weight=ft.FontWeight.BOLD),
                 ft.Container(expand=True),
-                ft.Container(
-                    padding=ft.padding.symmetric(horizontal=9, vertical=5),
-                    bgcolor="#1C2B25",
-                    border_radius=20,
-                    content=ft.Text("ANDROID", size=10, color=GREEN, weight=ft.FontWeight.BOLD),
-                ),
+                ft.Text("ANDROID", size=10, color=GREEN, weight=ft.FontWeight.BOLD),
             ],
         ),
         ft.Container(
-            height=300,
+            height=270,
             bgcolor="#05070B",
             border=ft.border.all(1, "#283247"),
             border_radius=12,
@@ -221,33 +247,40 @@ async def main(page: ft.Page):
             alignment=ft.MainAxisAlignment.START,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
-        metrics,
-        ft.Container(
-            padding=12,
-            bgcolor=PANEL,
-            border_radius=10,
-            content=ft.Column(
-                [
-                    ft.Text("Frame reduction", weight=ft.FontWeight.BOLD, size=14),
-                    frame_skip,
-                    frames_text,
-                    ft.Divider(color="#283247", height=8),
-                    ft.Text("YOLO26n-Pose • Nano", weight=ft.FontWeight.BOLD, size=14),
-                    ft.Text("Confidence threshold", size=12, color=MUTED),
-                    confidence,
-                    ft.Row([show_boxes, show_confidence], wrap=True, spacing=16),
-                    show_pose,
-                    ft.Divider(color="#283247", height=8),
-                    engine_text,
-                    ft.Text(
-                        "Overlay target: detection boxes • confidence • 17 COCO keypoints",
-                        size=11,
-                        color=MUTED,
-                    ),
-                ],
-                spacing=7,
+        section("Camera performance", [
+            ft.Row([camera_card, camera_ms_card, selected_card], spacing=7),
+            frames_text,
+        ]),
+        section("NCNN execution", [
+            ft.Row([backend, cpu_threads], spacing=8),
+            precision,
+            native_status,
+        ]),
+        section("YOLO26n-Pose • 512 × 512 • FP16", [
+            ft.Row([preprocess_card, yolo_card, yolo_fps_card], spacing=7),
+            ft.Row([postprocess_card, render_card], spacing=7),
+            ft.Row([e2e_ms_card, e2e_fps_card], spacing=7),
+            ft.Text("Confidence threshold", size=11, color=MUTED),
+            confidence,
+            ft.Row([show_boxes, show_confidence, show_pose], wrap=True, spacing=8),
+        ]),
+        section("ST-GCN++ • inference only", [
+            ft.Row([stgcn_ms_card, stgcn_fps_card], spacing=7),
+            ft.Text(
+                "ST-GCN timing starts only when a complete pose sequence is ready. "
+                "Frame collection and sequence assembly are excluded from inference time.",
+                size=10,
+                color=MUTED,
             ),
-        ),
+        ]),
+        section("Frame reduction", [
+            frame_skip,
+            ft.Text(
+                "The selected interval is applied before model inference. Camera preview continues at its own rate.",
+                size=10,
+                color=MUTED,
+            ),
+        ]),
     )
 
     await initialize_camera()
